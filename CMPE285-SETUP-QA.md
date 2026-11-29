@@ -44,3 +44,17 @@ To build the ZIP after completing the release gate:
 
 The builder excludes the Git directory, virtual environment, caches, and the
 builder script itself.
+
+## Automated screenshot evidence
+
+With Streamlit running in another terminal, install the optional browser tool:
+
+```powershell
+python -m pip install -r requirements-evidence.txt
+python -m playwright install chromium
+python scripts/capture_manual_evidence.py
+```
+
+Screenshots are written to `evidence/` and include the extra empty-strategy
+validation plus all ten grader cases. Use `--headed` to watch the browser while
+the cases run.

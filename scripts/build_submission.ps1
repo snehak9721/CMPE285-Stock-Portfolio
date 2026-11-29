@@ -20,6 +20,7 @@ $include = @(
     "conftest.py",
     "pytest.ini",
     "requirements.txt",
+    "requirements-evidence.txt",
     "README.md",
     "STRATEGY_METHODOLOGY.md",
     "CMPE285-SETUP-QA.md",
