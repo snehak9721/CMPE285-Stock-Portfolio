@@ -1,6 +1,7 @@
-# CMPE 285 - Member 1 Frontend Starter
+# CMPE 285 - Stock Portfolio Suggestion Engine
 
-A **working offline Streamlit prototype** for the Stock Portfolio Suggestion Engine.
+A working Streamlit application integrating the UI, strategy allocation,
+market-data, and QA modules.
 
 ## Run
 
@@ -17,7 +18,7 @@ streamlit run app.py
 
 Windows PowerShell activation: `.venv\\Scripts\\Activate.ps1`.
 
-## What Member 1 has implemented
+## Implemented project features
 
 - USD amount input and $5,000 minimum validation
 - Exactly 1-2 strategy selection (five strategy choices)
@@ -31,7 +32,7 @@ Windows PowerShell activation: `.venv\\Scripts\\Activate.ps1`.
 
 ## Backend integration contract
 
-Ask Members 2 and 3 to implement a function with this exact interface (or agree to change it together):
+The integrated backend exposes this interface:
 
 ```python
 generate_portfolio(amount: float, strategies: list[str]) -> dict
@@ -45,7 +46,9 @@ Expected dictionary:
 - `as_of`: readable market price timestamp including timezone/delay info
 - `data_source`: e.g., name of live API or `MOCK`
 
-Member 2 owns strategy research, mappings, and weights. Member 3 owns real quotes and historical valuation. The current adapter already uses the agreed contract.
+Strategy mappings and allocation rules are documented in
+`STRATEGY_METHODOLOGY.md`. Market quotes and historical valuation are provided
+by `market_data.py`; the current adapter uses the agreed contract.
 
 ### Integration acceptance checks
 
@@ -85,5 +88,10 @@ python scripts/check_market_api.py
 ```bash
 python -m pytest
 ```
+
+Member 4's integration acceptance suite is in
+`tests/test_member4_integration.py`. It maps one-to-one to the ten detailed
+procedures in `GRADER_TEST_CASES.md`; `CMPE285-SETUP-QA.md` contains the
+clean-machine setup and release gate.
 
 Set `RUN_NETWORK_TESTS=1` to include the optional live Yahoo test.

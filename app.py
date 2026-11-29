@@ -1,5 +1,5 @@
 
-"""CMPE 285 - Member 1 Streamlit Frontend (Demo Mode)."""
+"""CMPE 285 Stock Portfolio Suggestion Engine dashboard."""
 
 import altair as alt
 import pandas as pd
@@ -188,6 +188,7 @@ with col3:
 
 st.caption(
     f"Selected Strategies: {', '.join(prior_strategies)} "
+    f"| Data source: {portfolio.get('data_source', 'unknown')} "
     f"| Quote Status: {portfolio['as_of']}"
 )
 
