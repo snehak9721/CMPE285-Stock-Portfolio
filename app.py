@@ -19,7 +19,7 @@ st.set_page_config(
 )
 
 st.title("Stock Portfolio Suggestion Engine")
-st.caption("CMPE 285 | Team Project | Frontend Prototype")
+st.caption("CMPE 285 | Team Project | Integrated Application")
 
 if market_data_mode() == "mock":
     st.warning(
