@@ -5,6 +5,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from market_data import market_data_mode
 from mock_backend import STRATEGIES, generate_portfolio
 
 # ----------------------------------------------------
@@ -20,10 +21,16 @@ st.set_page_config(
 st.title("Stock Portfolio Suggestion Engine")
 st.caption("CMPE 285 | Team Project | Frontend Prototype")
 
-st.warning(
-    "DEMO MODE: This version uses simulated prices and portfolio "
-    "history, not live stock data or investment advice."
-)
+if market_data_mode() == "mock":
+    st.warning(
+        "DEMO MODE: MARKET_DATA_MODE=mock is on. Prices and the five-day "
+        "trend are deterministic offline data, not market quotes or investment advice."
+    )
+else:
+    st.caption(
+        "Prices are the latest available from Yahoo Finance and can be delayed. "
+        "They are not investment advice."
+    )
 
 # ----------------------------------------------------
 # SIDEBAR - USER INPUTS
@@ -100,7 +107,8 @@ if generate:
 
     else:
         try:
-            portfolio_result = generate_portfolio(amount, strategies)
+            with st.spinner("Fetching latest available prices..."):
+                portfolio_result = generate_portfolio(amount, strategies)
 
             st.session_state["portfolio"] = portfolio_result
 
@@ -142,6 +150,15 @@ if amount != prior_amount or strategies != prior_strategies:
 holdings = portfolio["holdings"]
 history = portfolio["history"]
 
+market_warnings = portfolio.get("warnings") or []
+if market_warnings:
+    affected = portfolio.get("affected_tickers") or []
+    notice = "Market data warning. "
+    if affected:
+        notice += "Affected tickers: " + ", ".join(affected) + ". "
+    notice += " ".join(market_warnings)
+    st.warning(notice)
+
 # ----------------------------------------------------
 # PORTFOLIO OVERVIEW
 # ----------------------------------------------------
@@ -158,8 +175,9 @@ with col1:
 
 with col2:
     st.metric(
-        "Illustrative Portfolio Value",
+        "Current Portfolio Value",
         f"${portfolio['total_value_usd']:,.2f}",
+        delta=round(portfolio["total_value_usd"] - prior_amount, 2),
     )
 
 with col3:
@@ -190,24 +208,39 @@ with left:
             "ticker": "Ticker",
             "weight": "Weight",
             "allocated_usd": "Allocation ($)",
-            "price_usd": "Sample Price ($)",
+            "price_usd": "Latest Available Price ($)",
             "shares": "Fractional Shares",
-            "current_value_usd": "Sample Value ($)",
+            "current_value_usd": "Current Value ($)",
+            "as_of": "As Of",
         }
     )
+    display_columns = [
+        "Ticker",
+        "Weight",
+        "Allocation ($)",
+        "Latest Available Price ($)",
+        "Fractional Shares",
+        "Current Value ($)",
+        "As Of",
+    ]
+    view = view[[column for column in display_columns if column in view.columns]]
 
     st.dataframe(
         view.style.format(
             {
                 "Weight": "{:.1%}",
                 "Allocation ($)": "${:,.2f}",
-                "Sample Price ($)": "${:,.2f}",
+                "Latest Available Price ($)": "${:,.2f}",
                 "Fractional Shares": "{:.4f}",
-                "Sample Value ($)": "${:,.2f}",
+                "Current Value ($)": "${:,.2f}",
             }
         ),
         use_container_width=True,
         hide_index=True,
+    )
+    st.caption(
+        "Share counts use the last adjusted close. "
+        "The price and current value use the latest available price, which can be delayed."
     )
 
 with right:
@@ -284,7 +317,7 @@ st.divider()
 # FIVE-DAY PORTFOLIO TREND
 # ----------------------------------------------------
 
-st.subheader("Five Trading-Day Portfolio Trend (Simulated)")
+st.subheader("Five Trading-Day Portfolio Trend")
 
 history_df = history.copy()
 
@@ -360,8 +393,8 @@ if not history_df.empty:
     )
 
     st.caption(
-        "Simulated portfolio history. "
-        "Real historical market data will be integrated later."
+        "Each point is the same share counts times that day's adjusted close, "
+        "plus uninvested cash. It is not a stack of separate ticker charts."
     )
 
     with st.expander("View Five-Day Portfolio History"):
@@ -402,10 +435,13 @@ for column in [
     "allocated_usd",
     "price_usd",
     "current_value_usd",
+    "reference_price",
+    "latest_price",
 ]:
-    export_df[column] = export_df[column].map(
-        lambda value: f"{value:.2f}"
-    )
+    if column in export_df.columns:
+        export_df[column] = export_df[column].map(
+            lambda value: f"{value:.2f}"
+        )
 
 # Format fractional shares to 4 decimal places
 export_df["shares"] = export_df["shares"].map(
@@ -421,7 +457,7 @@ export_df["weight"] = export_df["weight"].map(
 csv = export_df.to_csv(index=False).encode("utf-8")
 
 st.download_button(
-    label="Download Portfolio CSV (Demo)",
+    label="Download Portfolio CSV",
     data=csv,
     file_name="portfolio_demo.csv",
     mime="text/csv",

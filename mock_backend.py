@@ -76,58 +76,137 @@ def generate_portfolio(amount: float, strategies: list[str]) -> dict:
         weight_values
     )
 
+    # Weights above are Member 2's strategy split. Prices and the five-day
+    # trend come from Member 3. Share counts stay fixed across that window.
+    from market_data import (
+        MarketDataError,
+        fallback_price,
+        get_current_prices,
+        get_portfolio_value_history,
+        get_price_history,
+        summarize_quotes,
+    )
+
+    tickers = [ticker for ticker, _weight in sorted_holdings]
+    warnings: list[str] = []
+    affected: list[str] = []
+
+    try:
+        quotes = get_current_prices(tickers)
+    except MarketDataError as exc:
+        quotes = {}
+        warnings.append(str(exc))
+
+    try:
+        closes = get_price_history(tickers, days=5)
+    except MarketDataError as exc:
+        closes = pd.DataFrame()
+        warnings.append(str(exc))
+
+    summary = summarize_quotes(quotes)
+    warnings.extend(summary["warnings"])
+    affected.extend(summary["affected_tickers"])
+    for note in list(closes.attrs.get("notes", [])):
+        if note not in warnings:
+            warnings.append(note)
+    for ticker in list(closes.attrs.get("filled_tickers", [])):
+        if ticker not in affected:
+            affected.append(ticker)
+    for ticker in list(closes.attrs.get("excluded_tickers", [])):
+        if ticker not in affected:
+            affected.append(ticker)
+        message = (
+            f"{ticker}: no adjusted-close history; "
+            "left out of the 5-day portfolio total."
+        )
+        if message not in warnings:
+            warnings.append(message)
+
     rows = []
+    for (_ticker, _original_weight), allocated in zip(sorted_holdings, allocations):
+        ticker = _ticker
+        quote = quotes.get(ticker, {})
+        latest = quote.get("price")
+        reference = None
+        if ticker in getattr(closes, "columns", []) and closes[ticker].notna().any():
+            reference = float(closes[ticker].dropna().iloc[-1])
+        if reference is None:
+            reference = float(latest) if latest else fallback_price(ticker)
+        if latest is None:
+            latest = reference
+        if reference is None or latest is None or reference <= 0 or latest <= 0:
+            if ticker not in affected:
+                affected.append(ticker)
+            warnings.append(
+                f"{ticker}: no usable price; holding left out and its dollars stayed in cash."
+            )
+            continue
 
-    for (ticker, original_weight), allocated in zip(
-        sorted_holdings,
-        allocations
-    ):
-        price = SAMPLE_PRICES[ticker]
-
-        # Calculate shares using finalized allocation
-        shares = allocated / price
-
-        # Calculate portfolio value using the same shares
-        current_value = shares * price
-
-        # Recalculate weight based on finalized allocation
-        actual_weight = allocated / amount
-
+        shares = allocated / float(reference)
         rows.append({
             "ticker": ticker,
-            "weight": actual_weight,
+            "weight": allocated / amount,
             "allocated_usd": allocated,
-            "price_usd": price,
+            "price_usd": float(latest),
             "shares": shares,
-            "current_value_usd": current_value
+            "current_value_usd": shares * float(latest),
+            "reference_price": float(reference),
+            "latest_price": float(latest),
+            "as_of": quote.get("as_of"),
         })
 
+    if not rows:
+        raise MarketDataError("No holdings could be priced.")
 
-    # Five BUSINESS dates, simulated historical movements. Not market data.
-    days = pd.bdate_range(end=pd.Timestamp(date.today()), periods=5)
-    daily_factors = [0.973, 0.986, 0.979, 0.994, 1.000]
-    history = pd.DataFrame({"date": days, "portfolio_value_usd":
-                            [round(amount * f, 2) for f in daily_factors]})
- 
     holdings_df = pd.DataFrame(rows)
-
-    total_allocated = float(
-        holdings_df["allocated_usd"].sum()
-    )
-
+    total_allocated = float(holdings_df["allocated_usd"].sum())
     cash_usd = round(amount - total_allocated, 2)
 
-    total_value_usd = (
-        float(holdings_df["current_value_usd"].sum())
-        + cash_usd
-    )
+    try:
+        value_history = get_portfolio_value_history(
+            holdings_df[["ticker", "shares"]],
+            days=5,
+        )
+    except MarketDataError as exc:
+        warnings.append(str(exc))
+        value_history = pd.DataFrame()
+
+    if value_history.empty or "total_value" not in value_history.columns:
+        dates = pd.bdate_range(end=pd.Timestamp(date.today()), periods=5)
+        securities = amount - cash_usd
+        history = pd.DataFrame({
+            "date": dates,
+            "portfolio_value_usd": [
+                round(securities * factor + cash_usd, 2)
+                for factor in (0.973, 0.986, 0.979, 0.994, 1.0)
+            ],
+        })
+        warnings.append("Price history was unavailable, so the trend uses an offline fallback.")
+    else:
+        history = pd.DataFrame({
+            "date": pd.to_datetime(value_history["date"]),
+            "portfolio_value_usd": (
+                value_history["total_value"].astype(float) + cash_usd
+            ).round(2),
+        })
+
+    data_source = summary["data_source"]
+    history_source = closes.attrs.get("source")
+    if history_source == "fallback" and data_source in {"yfinance", "cache"}:
+        data_source = "fallback"
+    elif history_source == "cache" and data_source == "yfinance":
+        data_source = "cache"
+
+    total_value_usd = round(float(holdings_df["current_value_usd"].sum()) + cash_usd, 2)
 
     return {
         "holdings": holdings_df,
         "history": history,
-        "as_of": "Sample data - not a live quote",
-        "total_value_usd": round(total_value_usd, 2),
+        "as_of": summary["as_of"],
+        "total_value_usd": total_value_usd,
         "cash_usd": cash_usd,
-        "data_source": "MOCK"
+        "data_source": data_source,
+        "warnings": warnings,
+        "affected_tickers": affected,
     }
 

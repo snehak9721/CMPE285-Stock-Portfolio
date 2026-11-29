@@ -57,3 +57,33 @@ Member 2 owns strategy research and weights. Member 3 owns real quotes and histo
 - [ ] Dates in actual history represent five trading sessions
 - [ ] Real market quote timestamps, errors, and delayed-data notices displayed
 - [ ] App works in a clean environment using requirements.txt
+
+## Market Data
+
+Member 3 owns quotes and the five-trading-day valuation. The provider is Yahoo Finance through `yfinance` (`yfinance>=0.2.50`). Every Yahoo call goes through `_raw_download` in `market_data.py`, so a later provider swap stays inside that module. Tickers are requested together in one `yf.download` batch.
+
+**Latest available price** is the newest 1-minute close from the last five sessions, or the last adjusted daily close when an intraday bar is missing. The timestamp is that bar's own time, shown in US/Eastern, with a market-open or last-close note. Yahoo prices can be delayed by about 15 minutes during the session, and an early-close day ends at that early close.
+
+**Five trading days** use adjusted daily closes. The request covers about a month (`period="1mo"`), drops empty sessions, and keeps the last five rows that have data, so weekends, holidays, and Monday mornings still return five trading sessions. The portfolio trend multiplies those closes by the same share counts on every day (`get_portfolio_value_history`). The chart adds uninvested cash on top of that securities total. A holding with no history is left out of the total and named in a warning. Gaps inside the window are forward-filled and named in that same warning.
+
+**Caching.** Latest prices are reused for 60 seconds. Daily history is reused for 1 hour. Inside `streamlit run`, those TTLs also use `@st.cache_data`. The functions stay importable when Streamlit is not running, and a failed request falls back to the last saved value (`source="cache"`) or to offline prices (`source="fallback"`) instead of crashing.
+
+**Mock mode.** `MARKET_DATA_MODE=mock` returns deterministic prices for the strategy tickers (from Member 2's `SAMPLE_PRICES` when that module is present). Member 2 and Member 4 can test without the network, and the app still starts if Yahoo is down.
+
+```bash
+MARKET_DATA_MODE=mock streamlit run app.py
+```
+
+**API check** (this hits Yahoo Finance):
+
+```bash
+python scripts/check_market_api.py
+```
+
+**Tests** (yfinance is mocked; no network):
+
+```bash
+python -m pytest
+```
+
+Set `RUN_NETWORK_TESTS=1` to include the optional live Yahoo test.
