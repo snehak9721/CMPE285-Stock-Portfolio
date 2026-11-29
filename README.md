@@ -27,7 +27,7 @@ Windows PowerShell activation: `.venv\\Scripts\\Activate.ps1`.
 - CSV download
 - Persistent results while the page reruns; change notice when inputs change
 
-**IMPORTANT:** All prices, ticker mappings, and history in `mock_backend.py` are placeholders. They are not actual market data or verified strategy recommendations. Replace the adapter with your team backend before final submission.
+**IMPORTANT:** The strategy mappings are documented in `STRATEGY_METHODOLOGY.md` and are educational project mappings, not verified investment recommendations. Live prices and five-trading-day history are provided by the market-data layer when available; mock mode remains available for repeatable testing.
 
 ## Backend integration contract
 
@@ -45,7 +45,7 @@ Expected dictionary:
 - `as_of`: readable market price timestamp including timezone/delay info
 - `data_source`: e.g., name of live API or `MOCK`
 
-Member 2 owns strategy research and weights. Member 3 owns real quotes and historical valuation. Member 1 should modify the import in `app.py` when their backend is ready.
+Member 2 owns strategy research, mappings, and weights. Member 3 owns real quotes and historical valuation. The current adapter already uses the agreed contract.
 
 ### Integration acceptance checks
 

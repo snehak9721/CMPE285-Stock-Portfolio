@@ -9,7 +9,8 @@ STRATEGIES = {
     "Quality Investing": ["MSFT", "JNJ", "COST"],
     "Value Investing": ["BRK-B", "JPM", "VTV"],
 }
-# Illustrative placeholder tickers; final choices must be confirmed by Member 2.
+# Member 2 strategy universe. These are implementation mappings for the class
+# project, not personalized investment recommendations.
 SAMPLE_PRICES = {"AAPL": 250.0, "ADBE": 315.0, "MSFT": 485.0,
                  "NVDA": 195.0, "AMZN": 230.0, "GOOGL": 190.0,
                  "VTI": 325.0, "IXUS": 75.0, "ILTB": 52.0,
@@ -209,4 +210,3 @@ def generate_portfolio(amount: float, strategies: list[str]) -> dict:
         "warnings": warnings,
         "affected_tickers": affected,
     }
-
