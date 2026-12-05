@@ -17,6 +17,19 @@ SAMPLE_PRICES = {"AAPL": 250.0, "ADBE": 315.0, "MSFT": 485.0,
                  "JNJ": 175.0, "COST": 950.0, "BRK-B": 505.0,
                  "JPM": 305.0, "VTV": 185.0}
 
+def round_money(value: float) -> float:
+    """Round to cents the same way the CSV export prints each holding."""
+    return money_cents(value) / 100
+
+
+def money_cents(value: float) -> int:
+    """Convert a dollar amount to integer cents using two-decimal rounding."""
+    text = f"{float(value):.2f}"
+    sign = -1 if text.startswith("-") else 1
+    dollars, cents = text.lstrip("-").split(".")
+    return sign * (int(dollars) * 100 + int(cents))
+
+
 def allocate_exact_cents(amount, weights):
     """Allocate money in cents without rounding discrepancies."""
     from decimal import Decimal, ROUND_FLOOR, ROUND_HALF_UP
@@ -150,7 +163,7 @@ def generate_portfolio(amount: float, strategies: list[str]) -> dict:
             "allocated_usd": allocated,
             "price_usd": float(latest),
             "shares": shares,
-            "current_value_usd": shares * float(latest),
+            "current_value_usd": round_money(shares * float(latest)),
             "reference_price": float(reference),
             "latest_price": float(latest),
             "as_of": quote.get("as_of"),
@@ -198,7 +211,8 @@ def generate_portfolio(amount: float, strategies: list[str]) -> dict:
     elif history_source == "cache" and data_source == "yfinance":
         data_source = "cache"
 
-    total_value_usd = round(float(holdings_df["current_value_usd"].sum()) + cash_usd, 2)
+    holding_cents = sum(money_cents(value) for value in holdings_df["current_value_usd"])
+    total_value_usd = (holding_cents + money_cents(cash_usd)) / 100
 
     return {
         "holdings": holdings_df,
